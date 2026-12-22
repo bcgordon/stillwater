@@ -80,6 +80,7 @@ h1{font-size:26px;line-height:1.2}
 .tape .t{display:flex;align-items:center;gap:12px;padding:6px 2px 4px 0}
 .tape input{flex:1 1 0;min-width:0;height:46px;background:none;border:0;padding:0;border-radius:0}
 .tape input::placeholder{color:#6B7484;opacity:1}
+.filed{align-items:center}.filed select{border:0;border-radius:6px;background:#F3E9CF;color:#1F3F8F;font-size:16px;font-weight:700;height:40px;padding:0 6px;margin:3px 0;max-width:65%}
 .ipad .tape{padding:8px 9px 6px}
 .ipad .tape .t{gap:6px}
 .ipad .tape .k{padding:0 8px}
@@ -120,11 +121,14 @@ h2{font-size:19px;line-height:1.25;flex:1 1 0;min-width:0}
 .ipad .mix,.tall .mix{padding:14px 12px}
 .phone .mix{padding:14px 6px 16px}
 .set{flex:1 1 100%;min-width:0;border-bottom:1px solid #3F7567;padding:0 2px 16px;display:flex;flex-direction:column;gap:14px;font-size:16px}
-.setl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px 22px}
+.setl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:12px 22px}
+.setl .k{padding:0 10px}
+.setl .tog{width:102px}
+.phone .setl>div{gap:9px;flex-wrap:wrap}
 .setl>div,.seta{display:flex;align-items:center;gap:12px;min-width:0}
 .seta{flex-wrap:wrap;gap:14px 16px;padding-left:2px}
 .seta span{flex:1 1 240px}
-.setl input{flex:1 1 0;min-width:0;height:44px;border:0;border-radius:0;padding:0 10px;background:#F3E9CF;color:#1F3F8F;font-size:17px;font-weight:700}
+.setl input{flex:1 1 100px;min-width:0;height:44px;border:0;border-radius:0;padding:0 10px;background:#F3E9CF;color:#1F3F8F;font-size:17px;font-weight:700}
 .mix .k,.sec .k{box-shadow:0 0 0 2px var(--deep),0 3px 0 2px var(--deep)}
 .mix .k:active,.sec .k:active{box-shadow:0 0 0 2px var(--deep),0 1px 0 2px var(--deep)}
 .chs{flex:999 1 400px;min-width:0;margin:-6px 0 -10px;padding:6px 0 10px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#7FA596 transparent;display:grid;-webkit-overflow-scrolling:touch}
@@ -231,6 +235,7 @@ svg{display:block;width:100%}
 .when{flex:none;font-size:16px;color:var(--dim)}
 .due,.due .when{color:var(--red)}
 .fam{color:var(--fam)}
+.dim{color:var(--dim)}
 
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .ipad .week,.tall .week{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -318,10 +323,11 @@ const isDay = (k) => typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k) && key
 // ---------- Saving ----------
 const HOME = 'planner.data', LOOK = 'planner.look';
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const hrs = (v) => Math.round(40 * (v / 10) * (v / 10));
+const hrs = (v) => Math.round(20 * (v / 10) * (v / 10));
 const fresh = () => ({
   v: 1,
-  chs: [['fam', 'Family'], ['work', 'Work'], ['write', 'Writing'], ['oym', 'OYM'], ['anchor', 'Anchor'], ['me', 'Me']].map(([id, name]) => ({ id, name, want: 0 })),
+  chs: [['fam', 'Family'], ['work', 'Work'], ['write', 'Writing'], ['oym', 'OYM'], ['anchor', 'Anchor'], ['me', 'Me']].map(([id, name]) => ({ id, name, want: 0, off: id === 'work' })),
+  board: 2,
   gone: null, mute: {}, solo: {}, entries: [], dinners: {}, dishes: [], pages: {}, soon: [],
   secs: [['a', 'People'], ['b', 'Hobbies'], ['c', 'Ideas and goals'], ['d', 'Things']].map(([id, name]) => ({ id, name, open: true })),
   conns: [], unplugged: null
@@ -331,6 +337,7 @@ function tidy(x) {
   const f = fresh();
   if (!x || typeof x !== 'object' || Array.isArray(x)) throw new Error('not a planner');
   if (x.v > 1) throw new Error('newer planner');
+  const older = x.board !== 2;
   for (const k in f) {
     const same = f[k] === null || (Array.isArray(f[k]) ? Array.isArray(x[k]) : typeof x[k] === typeof f[k] && x[k] !== null && !Array.isArray(x[k]));
     if (x[k] === undefined || !same) x[k] = f[k];
@@ -339,6 +346,13 @@ function tidy(x) {
   x.soon = x.soon.filter((e) => e && isDay(e.day));
   const me = x.chs.find((h) => h.id === 'me') || f.chs[5];
   x.chs = [...x.chs.filter((h) => h && h.id !== 'me'), me];
+  if (older) {
+    // Faders went to 40 hours and Work was on the board. Keep the hours each one had, up to 20.
+    const move = (c) => { const v = Number(c.want) || 0; c.want = Math.round(Math.sqrt(Math.min(20, Math.round(0.4 * v * v)) / 20) * 1e4) / 1e3;
+      if (c.id === 'work' && String(c.name).trim().toLowerCase() === 'work') { c.off = true; delete x.mute.work; delete x.solo.work; } };
+    x.chs.forEach(move); if (x.gone && x.gone.h) move(x.gone.h);
+    x.board = 2;
+  }
   if (!x.secs.length) x.secs = f.secs;
   x.conns.forEach((q) => { if (!x.secs.some((s) => s.id === q.sec)) q.sec = x.secs[0].id; });
   return x;
@@ -527,23 +541,33 @@ const strike = (id) => { noise('key'); change((d) => { const e = d.entries.find(
 const erase = (id) => { noise('key'); change((d) => { d.entries = d.entries.filter((x) => x.id !== id); }); };
 const press = (kind, fn) => () => { noise(kind); fn(); render(); };
 
-function addLine(ev) {
+// "Writing: next letter", "write next letter" and "Writing next letter" all count for Writing.
+const bare = (x) => x.toLowerCase().replace(/(.)[:,.\-]+$/, '$1'), stem = (x) => { const t = bare(x).replace(/(ing|es|e|s)$/, ''); return t.length > 3 ? t : bare(x); };
+function filedUnder(words) {
+  const said = (q) => bare(words.slice(0, q.name.trim().split(/\s+/).length).join(' '));
+  return D.chs.filter((q) => { const n = q.name.trim().split(/\s+/); return n.every((x, i) => words[i] && (n.length > 1 ? bare(x) === bare(words[i]) : stem(x) === stem(words[i]))); }).sort((x, y) => (bare(y.name) === said(y)) - (bare(x.name) === said(x)) || y.name.trim().length - x.name.trim().length)[0];
+}
+function addLine(ev, typed, under) {
   ev.preventDefault();
-  const w = U.typed.trim().split(/\s+/).filter(Boolean);
+  const w = (typed === undefined ? U.typed : typed).trim().split(/\s+/).filter(Boolean);
   if (!w.length) return;
   let day = sel(), at = '';
   const first = w[0].toLowerCase().replace(/[,.:]$/, ''), i = first.length > 2 ? DAY.findIndex((n) => n.toLowerCase().startsWith(first)) : -1;
   const short = first === 'tues' ? 2 : first === 'thur' || first === 'thurs' ? 4 : i;
-  if (w.length > 1 && short >= 0) { day = plus(monday(sel()), (short + 6) % 7); w.shift(); }
+  if (w.length > 1 && short >= 0) {
+    day = plus(monday(sel()), (short + 6) % 7); w.shift();
+    // This week's Monday is gone by Tuesday, so it means the next one. In a past week it means that week.
+    if (day < today() && monday(sel()) === monday(today())) day = plus(day, 7);
+  }
   if (w.length > 2 && /^\d{1,2}(:\d\d)?$/.test(w[0]) && /^(am|pm)$/i.test(w[1])) w.splice(0, 2, w[0] + w[1]);
   const t = /^(0?[1-9]|1[0-2])(?::([0-5]\d))?(am|pm)$/i.exec(w[0]);
   if (t && w.length > 1) { at = Number(t[1]) + (t[2] && t[2] !== '00' ? ':' + t[2] : '') + ' ' + t[3].toLowerCase(); w.shift(); }
-  const s = w.join(' '), text = s.charAt(0).toUpperCase() + s.slice(1), low = s.toLowerCase() + ' ';
+  const s = w.join(' '), text = s.charAt(0).toUpperCase() + s.slice(1), id = newId();
   noise('ding');
-  U.typed = ''; U.last = { a: text, b: shortDay(day) };
+  if (typed === undefined) U.typed = ''; U.last = { a: text, b: shortDay(day), id };
   change((d) => {
-    const hit = d.chs.filter((q) => low.startsWith(q.name.trim().toLowerCase() + ' ')).sort((x, y) => y.name.trim().length - x.name.trim().length)[0];
-    d.entries.push({ id: newId(), day, at, text, ch: hit ? hit.id : 'me', h: at ? 1 : 0, done: false });
+    const hit = under ? { id: under } : filedUnder(w);
+    d.entries.push({ id, day, at, text, ch: hit ? hit.id : 'me', h: at ? 1 : 0, done: false });
   });
 }
 
@@ -565,6 +589,7 @@ function open(k) {
   showPanel = k;
 }
 function pressKey(k) {
+  U.last = null;
   noise(k === 'ding' ? 'ding' : 'key');
   if (U.open.includes(k)) U.open = U.open.filter((x) => x !== k);
   else { open(k); if (k === 'ding') U.idea++; }
@@ -575,7 +600,7 @@ const openDay = (k) => press('key', () => { goTo(k); open('today'); });
 function line(e, showDay) {
   const late = isDue(e), dinner = e.id === 'dinner';
   const body = [showDay ? null : h('span.at', null, e.at || 'to do'),
-    h('span.tx', { class: dinner ? 'fam' : '' }, e.text, e.done && h('i', { 'aria-hidden': 'true' }, 'x'.repeat(Math.min(400, e.text.length * 2 + 60)))),
+    h('span.tx', { class: dinner ? 'fam' : chan(e.ch).off ? 'dim' : '' }, e.text, e.done && h('i', { 'aria-hidden': 'true' }, 'x'.repeat(Math.min(400, e.text.length * 2 + 60)))),
     showDay && e.day !== today() && h('span.when', { style: 'margin-left:auto' }, (late ? 'from ' : '') + (Math.abs(gap(today(), e.day)) < 7 ? shortDay(e.day) : shortDate(e.day)))];
   return h('div.line', { key: e.id, class: late ? 'due' : '' },
     dinner ? h('button', { type: 'button', onclick: press('key', () => open('dinner')) }, body) : h('button', { type: 'button', 'aria-pressed': String(e.done), onclick: () => strike(e.id) }, body),
@@ -589,18 +614,19 @@ function hiddenNote(days) {
 const needle = (deg, len) => h('line.nd', { x1: 90, y1: 92, x2: 90, y2: 92 - len, stroke: '#1F3F8F', 'stroke-width': 3.5, 'stroke-linecap': 'round', style: 'transform-origin:90px 92px;transform:rotate(' + deg.toFixed(1) + 'deg)' });
 
 function mixBoard(days, room) {
-  const booked = {};
+  const board = D.chs.filter((c) => !c.off), booked = {};
   days.forEach((k) => dayEvents(k, true).forEach((e) => { booked[e.ch] = (booked[e.ch] || 0) + (e.h || 0); }));
-  const solo = Object.values(D.solo).some(Boolean), total = D.chs.reduce((a, c) => a + hrs(c.want), 0), phone = L === 'phone';
-  const vuW = phone ? 0 : L === 'pc' ? 230 : 200, side = L === 'pc' && D.chs.length <= 6 && room - vuW >= D.chs.length * 100;
+  const solo = Object.values(D.solo).some(Boolean), total = board.reduce((a, c) => a + hrs(c.want), 0), phone = L === 'phone';
+  const vuW = phone ? 0 : L === 'pc' ? 230 : 200, side = L === 'pc' && board.length <= 6 && room - vuW >= board.length * 100;
   const px = phone ? 15 : L === 'pc' ? 17 : 16, base = side ? 100 : phone ? 46 : L === 'pc' ? 58 : 52;
-  const cols = D.chs.map((c) => 'minmax(' + Math.max(base, c.id === 'me' ? 0 : Math.ceil(wide(c.name, px)) + (phone ? 3 : 10)) + 'px,1fr)').join(' ');
+  const cols = board.map((c) => 'minmax(' + Math.max(base, c.id === 'me' ? 0 : Math.ceil(wide(c.name, px)) + (phone ? 3 : 10)) + 'px,1fr)').join(' ');
   const lights = D.conns.map(light), meLamp = ['red', 'yellow'].find((s) => lights.some((q) => q.st === s)) || 'green';
-  const hot = total > 80;
+  const hot = total > 40;
   const setChan = (id, f) => (v) => { chan(id)[f] = v; };
   const set = U.set && h('div.set', null,
     h('div.setl', null, D.chs.filter((c) => c.id !== 'me').map((c) => h('div', { key: c.id },
       h('input', { ...naming('list-' + c.id, c.name, setChan(c.id, 'name')), 'aria-label': 'Channel name', maxlength: 12 }),
+      h('button.k.tog', { type: 'button', class: c.off ? 'cream' : '', 'aria-label': c.name + ' on the board', 'aria-pressed': String(!c.off), onclick: () => { noise('key'); change((d) => { const q = chan(c.id); q.off = !q.off; delete d.mute[c.id]; delete d.solo[c.id]; }); } }, c.off ? 'Off board' : 'On board'),
       h('button.k.cream', { type: 'button', 'aria-label': 'Remove ' + c.name, onclick: () => { noise('key'); change((d) => {
         const i = d.chs.findIndex((q) => q.id === c.id); if (i < 0) return;
         d.gone = { h: d.chs[i], i }; d.chs.splice(i, 1); delete d.mute[c.id]; delete d.solo[c.id];
@@ -608,10 +634,10 @@ function mixBoard(days, room) {
     h('div.seta', null,
       h('button.k.cream', { type: 'button', onclick: () => { noise('ding'); const id = 'c' + newId(); focusOn = 'list-' + id; change((d) => d.chs.splice(-1, 0, { id, name: 'New', want: 0 })); } }, 'Add a channel'),
       D.gone && h('button.k.amber', { type: 'button', onclick: () => { noise('ding'); change((d) => { if (!d.gone) return; d.chs.splice(Math.min(d.gone.i, d.chs.length - 1), 0, d.gone.h); d.gone = null; }); } }, 'Put back ' + D.gone.h.name),
-      h('span', null, D.gone ? 'Its entries stay on the calendar. They just stop counting here.' : 'Start a typed line with a channel name and its hours count there.')));
+      h('span', null, D.gone ? 'Its entries stay on the calendar. They just stop counting here.' : 'Off board keeps a channel’s lines on the calendar, in grey, and counts none of their hours.')));
   return h('div.mix', null, set,
-    h('div.chs', { style: 'grid-template-columns:' + cols }, D.chs.map((c) => {
-      const b = booked[c.id] || 0, lit = Math.min(12, Math.round(Math.sqrt(b / 40) * 12)), off = solo ? !D.solo[c.id] : D.mute[c.id];
+    h('div.chs', { style: 'grid-template-columns:' + cols }, board.map((c) => {
+      const b = booked[c.id] || 0, lit = Math.min(12, Math.round(Math.sqrt(b / 20) * 12)), off = solo ? !D.solo[c.id] : D.mute[c.id];
       const flip = (f) => () => { noise('key'); change((d) => { if (d[f][c.id]) delete d[f][c.id]; else d[f][c.id] = true; }); };
       return h('div.ch', { key: c.id },
         h('div.ms', { class: side ? 'side' : '' },
@@ -626,11 +652,11 @@ function mixBoard(days, room) {
             : h('input.name', { ...naming('tape-' + c.id, c.name, setChan(c.id, 'name')), 'aria-label': 'Channel name', maxlength: 12 }));
     })),
     h('div.vu', null,
-      h('div', null, h('svg', { viewBox: '0 0 180 96', role: 'img', 'aria-label': total + ' hours wanted a week. Red starts at 80.' },
+      h('div', null, h('svg', { viewBox: '0 0 180 96', role: 'img', 'aria-label': total + ' hours wanted a week. Red starts at 40.' },
         h('path', { d: 'M22 74 A82 82 0 0 1 122 34', fill: 'none', stroke: '#1F2A26', 'stroke-width': 2 }), h('path', { d: 'M122 34 A82 82 0 0 1 158 74', fill: 'none', stroke: '#B3261E', 'stroke-width': 7 }),
-        [['0', 12, 92, '#1F2A26'], ['50', 82, 20, '#1F2A26'], ['100', 146, 92, '#B3261E']].map(([t, x, y, fill]) => h('text', { x, y, fill, 'font-size': 15, 'font-weight': 700 }, t)),
-        needle(-52 + Math.min(1.08, total / 100) * 104, 62), h('circle', { cx: 90, cy: 92, r: 7, fill: '#1E1E1E' }))),
-      h('p', { style: hot ? 'color:#FFB09C' : '' }, h('b', null, total + (total === 1 ? ' hour' : ' hours') + ' wanted'), h('br'), !total ? 'Slide a fader up.' : hot ? 'Too hot. Bring one down.' : total > 72 ? 'Close to the red.' : 'Good level.')));
+        [['0', 12, 92, '#1F2A26'], ['25', 82, 20, '#1F2A26'], ['50', 150, 92, '#B3261E']].map(([t, x, y, fill]) => h('text', { x, y, fill, 'font-size': 15, 'font-weight': 700 }, t)),
+        needle(-52 + Math.min(1.08, total / 50) * 104, 62), h('circle', { cx: 90, cy: 92, r: 7, fill: '#1E1E1E' }))),
+      h('p', { style: hot ? 'color:#FFB09C' : '' }, h('b', null, total + (total === 1 ? ' hour' : ' hours') + ' wanted'), h('br'), !total ? 'Slide a fader up.' : hot ? 'Too hot. Bring one down.' : total > 36 ? 'Close to the red.' : 'Good level.')));
 }
 
 function meBoard(room) {
@@ -703,13 +729,13 @@ const PANELS = {
     const l = D.entries.filter((e) => !e.at && (!e.done || e.doneOn === today())).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
     return l.length ? l.map((e) => line(e, true)) : h('p.none', null, 'Nothing to do. Type a line with no time and it lands here.');
   },
-  week: () => { const days = weekOf(sel()); return [h('div.week', null, days.map((k) => { const l = dayEvents(k); return h('button.wd', { key: dow(k), type: 'button', class: k === today() ? 'now' : '', onclick: openDay(k) }, h('b', null, shortDay(k)), h('span', null, l.map((e) => h('span', { key: e.id, class: (e.done ? 'struck ' : '') + (e.id === 'dinner' ? 'fam' : isDue(e) ? 'due' : '') }, small(e))))); })), hiddenNote(days)]; },
+  week: () => { const days = weekOf(sel()); return [h('div.week', null, days.map((k) => { const l = dayEvents(k); return h('button.wd', { key: dow(k), type: 'button', class: k === today() ? 'now' : '', onclick: openDay(k) }, h('b', null, shortDay(k)), h('span', null, l.map((e) => h('span', { key: e.id, class: (e.done ? 'struck ' : '') + (e.id === 'dinner' ? 'fam' : isDue(e) ? 'due' : chan(e.ch).off ? 'dim' : '') }, small(e))))); })), hiddenNote(days)]; },
   month: () => {
     const { y, m } = monthOn(), n = new Date(y, m + 1, 0).getDate(), lead = (new Date(y, m, 1).getDay() + 6) % 7, days = Array.from({ length: n }, (_, i) => key(new Date(y, m, i + 1, 12)));
     return [h('div.month', null, ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((t) => h('span', { 'aria-hidden': 'true' }, t)), days.map((k, i) => {
       const l = dayEvents(k), show = l.length > 2 ? l.slice(0, 1) : l;
       return h('button.md', { key: i, type: 'button', class: k === today() ? 'now' : '', style: i ? null : 'grid-column-start:' + (lead + 1), 'aria-label': dow(k) + ', ' + MON[m] + ' ' + (i + 1) + (l.length ? ', ' + l.length + (l.length === 1 ? ' line' : ' lines') : ''), onclick: openDay(k) }, h('b', null, String(i + 1)),
-        L === 'phone' ? l.length > 0 && h('i') : [show.map((e) => h('span', { key: e.id, class: (e.done ? 'struck ' : '') + (e.id === 'dinner' ? 'fam' : isDue(e) ? 'due' : '') }, e.text)), l.length > 2 && h('span', { key: 'more' }, '+ ' + (l.length - 1) + ' more')]);
+        L === 'phone' ? l.length > 0 && h('i') : [show.map((e) => h('span', { key: e.id, class: (e.done ? 'struck ' : '') + (e.id === 'dinner' ? 'fam' : isDue(e) ? 'due' : chan(e.ch).off ? 'dim' : '') }, e.text)), l.length > 2 && h('span', { key: 'more' }, '+ ' + (l.length - 1) + ' more')]);
     })), hiddenNote(days)];
   },
   year: () => {
@@ -729,9 +755,11 @@ const PANELS = {
   },
   writing: () => {
     const n = nextWriting(), wk = monday(sel()), pages = D.pages[wk] || 0, add = (by) => () => { noise(by > 0 ? 'ding' : 'key'); change((d) => { const v = Math.max(0, (d.pages[wk] || 0) + by); if (v) d.pages[wk] = v; else delete d.pages[wk]; }); };
-    const name = chan('write').name;
+    const name = chan('write').name, added = U.last && D.entries.find((e) => e.id === U.last.id && e.ch === 'write' && !(n && n.id === e.id));
     return [n ? [h('p', { style: 'color:var(--dim)' }, (n.day === today() ? 'Today' : shortDay(n.day) + ', ' + MON[parts(n.day).m]) + (n.at ? ', ' + n.at : '')), h('p.big', null, n.text)]
-      : h('p.none', null, name ? 'No writing on the calendar. Type something like: Thu 8pm ' + name + ' night' : 'The Writing channel is off the board. Pages still count here.'),
+      : h('p.none', null, name ? 'Nothing planned yet. Add it here.' : 'The Writing channel was removed. Pages still count here.'),
+    name && h('form.snf', { style: 'padding-top:12px', onsubmit: (e) => { const v = U.write || ''; if (v.trim()) { U.write = ''; addLine(e, v, 'write'); } else e.preventDefault(); } }, h('input.fld', { value: U.write || '', maxlength: 200, autocomplete: 'off', placeholder: 'Thu 8pm next letter', 'aria-label': 'Add writing', oninput: (e) => { U.write = e.target.value; } }), h('button.k', { type: 'submit' }, 'Add')),
+    added && h('p.none', { role: 'status', style: 'padding-top:10px' }, 'Added ' + shortDay(added.day) + ': ' + added.text),
     h('div.pages', null, h('span', null, h('b', null, String(pages)), (pages === 1 ? ' page ' : ' pages ') + (wk === monday(today()) ? 'this week' : 'that week')), h('button.k', { type: 'button', onclick: add(1) }, 'Add a page'), pages > 0 && h('button.link', { type: 'button', style: 'margin:-6px 0 -10px', onclick: add(-1) }, 'Take one off'))];
   },
   soon: () => {
@@ -765,10 +793,10 @@ function render() {
   const k = sel(), days = weekOf(k), thisWeek = days[0] === monday(today()), wk = weekNo(k), me = U.me && (!phone || U.open.includes('mix'));
   const deckOn = phone ? !U.open.length : !(me && L !== 'pc');
   const room = Math.min(window.innerWidth, document.documentElement.clientWidth || 9999) - (L === 'pc' ? 380 + 56 + 38 + 32 : L === 'ipad' ? (deckOn ? 324 : 0) + 36 + 30 + 26 : L === 'tall' ? 36 + 30 + 26 : 24 + 30 + 14);
-  const left = D.entries.filter((e) => !e.at && !e.done).length, soon = comingUp()[0], write = nextWriting(), total = D.chs.reduce((a, c) => a + hrs(c.want), 0);
+  const left = D.entries.filter((e) => !e.at && !e.done).length, soon = comingUp()[0], write = nextWriting(), total = D.chs.reduce((a, c) => a + (c.off ? 0 : hrs(c.want)), 0);
   const KEYS = [['today', 'Today', shortDay(k)], ['week', 'Week', wk.n + ' of ' + wk.of], ['month', 'Month', MON[parts(k).m].slice(0, 3)], ['year', 'Year', String(parts(k).y)], phone && ['mix', 'Mix', total + ' hrs'], ['todo', 'To do', left + ' left'], ['dinner', 'Dinner', D.dinners[today()] || 'not set'],
     ['writing', 'Writing', write ? (write.day === today() && write.at) || shortDay(write.day) : 'not set'], ['soon', 'Soon', soon ? (gap(today(), soon.day) ? gap(today(), soon.day) + (gap(today(), soon.day) === 1 ? ' day' : ' days') : 'today') : 'not set'], ['apps', 'Apps', APPS.length + ' keys'], ['ding', 'Ding', 'press me']].filter(Boolean);
-  const nx = dayEvents(today()).filter(ahead)[0], hour = new Date().getHours();
+  const filed = U.last && D.entries.find((e) => e.id === U.last.id && chan(e.ch).id), nx = dayEvents(today()).filter((e) => ahead(e) && !chan(e.ch).off)[0], hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const deck = deckOn && h('div.deck', { key: 'deck' },
     h('div.head', null, h('h1', null, 'Stillwater'), h('div', null,
@@ -776,7 +804,7 @@ function render() {
       h('button.f', { type: 'button', class: look.sound ? 'on' : '', 'aria-pressed': String(look.sound), onclick: () => { look.sound = !look.sound; saveLook(); noise('key'); render(); } }, 'Sound'))),
     h('form.tape', { onsubmit: addLine },
       h('div.l', null, h('span', null, U.last ? U.last.a : hello), h('b', null, U.last ? U.last.b : shortDay(today()))),
-      h('div.l', null, h('span', null, nx ? 'Next: ' + nx.text : 'Nothing left. Go outside.'), h('b', null, nx ? nx.at || 'to do' : '')),
+      filed ? h('label.l.filed', { key: 'filed' }, h('span', null, 'Counts under'), h('select', { value: filed.ch, 'aria-label': 'Count this line under', onchange: (e) => { const v = e.target.value; noise('key'); change((d) => { const x = d.entries.find((z) => z.id === filed.id); if (x) x.ch = v; }); } }, D.chs.map((c) => h('option', { key: c.id, value: c.id }, c.name)))) : h('div.l', { key: 'next' }, h('span', null, nx ? 'Next: ' + nx.text : 'Nothing left. Go outside.'), h('b', null, nx ? nx.at || 'to do' : '')),
       h('div.t', null, h('input', { value: U.typed, 'aria-label': 'Type a line', autocomplete: 'off', maxlength: 200, enterkeyhint: 'done', placeholder: 'Thu 2pm dentist', oninput: (e) => { U.typed = e.target.value; } }), h('button.k', { type: 'submit' }, 'Return'))),
     h('nav.keys', { 'aria-label': 'Planner keys' }, KEYS.map(([id, label, cap]) => h('div.key', { key: id, class: id === 'ding' ? 'ding' : ['today', 'week', 'month', 'year'].includes(id) ? '' : 'cream' },
       h('button', { type: 'button', 'data-key': id, 'aria-pressed': String(U.open.includes(id)), onclick: () => pressKey(id) }, label), h('span', null, cap)))),

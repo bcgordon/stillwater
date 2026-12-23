@@ -103,7 +103,26 @@ h1{font-size:26px;line-height:1.2}
 .key button:active,.key button[aria-pressed=true]{transform:translateY(4px);box-shadow:0 0 0 2.5px var(--rim),0 1px 0 2.5px var(--base)}
 .key button[aria-pressed=true]::after{content:'';position:absolute;left:50%;bottom:11px;width:22px;height:5px;margin-left:-11px;border-radius:3px;background:#B3261E}
 .clear{margin:2px 3px 6px;height:50px;border-radius:25px;font-size:18px;flex:none}
-.only{font-size:15px;line-height:1.35;text-align:center}
+.only{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;border:0;background:none;padding:0;text-align:left;font-size:16px;line-height:1.25}
+.only i{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--rim)}.only u{margin-left:auto;flex:none}
+/* Signing in */
+.gate{min-height:100vh;min-height:100dvh;background:var(--band);color:var(--bandink);padding:max(28px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom))}
+.gate>div{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.pc .gate,.ipad .gate,.tall .gate{padding-top:12vh}
+.gate h1{font-size:28px}.gate .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gate .k{height:auto;min-height:48px;padding:8px 14px;font-size:17px;white-space:normal;line-height:1.2}.gate .k:disabled{opacity:.6}
+.gate .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.gate>div>.link{color:inherit;align-self:flex-start;text-align:left;padding:0}
+.slip{background:#FFFDF6;color:#1F3F8F;border:1px solid #9FBCAE;border-radius:6px 6px 0 0;padding:16px;display:grid;gap:14px;overflow-wrap:anywhere}
+.slip label{display:grid;gap:4px}.slip label input{width:100%;height:48px;border:0;border-bottom:2px solid #1F3F8F;border-radius:0;background:none;padding:0 2px;font-size:18px}
+.slip label input::placeholder{color:#6B7484;opacity:1}
+.slip .err{color:#A3201A;font-weight:700}
+.li{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #D5DDE8;padding:8px 0;min-height:46px}
+.li span{color:#4B5568;font-size:16px;text-align:right}.li span.w{color:inherit;font-size:inherit;text-align:left}.li .link{color:#1F3F8F;flex:none}
+.code{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:4px}
+.code i{font-style:normal;font-weight:700;font-size:26px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:var(--cream);box-shadow:0 0 0 2px var(--rim),0 4px 0 2px var(--base)}
+.code i.on{transform:translateY(3px);background:var(--mint);box-shadow:0 0 0 2px var(--rim),0 1px 0 2px var(--base)}
+.code input{position:absolute;inset:0;width:100%;opacity:0;border:0;font-size:18px}.code:focus-within i.next{outline:3px solid #c08a1e;outline-offset:4px}
 
 /* Panels */
 .panel{flex:1 1 320px;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
@@ -293,8 +312,8 @@ svg{display:block;width:100%}
 <noscript><p style="padding:20px">The planner needs JavaScript turned on.</p></noscript>
 <script>
 'use strict';
-/* Stillwater planner, stage 1: everything is saved in this browser and nothing is sent anywhere.
-   Contents: words, dates, saving, lights, drawing, faders, the screen. */
+/* Stillwater planner. Everything is saved in this browser first. Signed in, it's also saved to its owner's account, so every device matches.
+   Contents: words, dates, saving, signing in, following you around, lights, drawing, faders, the sign-in screens, the screen. */
 
 // ---------- Words to look over ----------
 const IDEAS = ['Mail somebody a real letter.', 'Play side B all the way through.', 'Walk around the block. Phone stays home.', 'Call someone instead of texting.', 'Play an instrument for ten minutes.', 'Read one chapter on paper.', 'Make a mocktail from whatever is on the shelf.'];
@@ -380,6 +399,7 @@ function save() {
     localStorage.setItem(HOME, raw);
     if (localStorage.getItem(HOME) !== raw) throw new Error('not kept');
     kept = raw; if (unsaved) trouble = ''; unsaved = false;
+    if (account()) { note(); soonSync(1200); }
   } catch (e) {
     unsaved = true;
     trouble = 'That didn’t save. This browser is full or won’t let the planner save. It’s still on the screen, but it will be gone when you close this.';
@@ -388,6 +408,150 @@ function save() {
 // Every change goes through here. Another window may have saved first, so read before changing.
 function change(fn) { if (!unsaved && !drag) readStore(); fn(D); save(); render(); }
 function saveLook() { try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch (e) {} }
+
+// ---------- Signing in ----------
+// The key is the public one, meant to be seen. The tables only open for the person who's signed in, and only their own rows.
+const CLOUD = 'https://kwjbmjpbcyapebduokmj.supabase.co', PUBLIC_KEY = 'sb_publishable_A4Pl1q2sw2JwlIYgjOQ26g_ngGHF5t9';
+const WHO = 'planner.session', SYNC = 'planner.sync', ASIDE = 'planner.aside', ALONE = 'planner.alone';
+const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const keep = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+const account = () => { const a = get(WHO); return a && a.user ? a : null; };
+const phoneish = /iPhone|iPod/.test(navigator.userAgent), padish = /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const HERE = phoneish ? 'iPhone' : padish ? 'iPad' : /Android/.test(navigator.userAgent) ? 'phone' : 'laptop';
+
+async function call(path, body, token) {
+  let r;
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
+  try {
+    r = await fetch(CLOUD + path, { method: 'POST', signal: stop.signal, cache: 'no-store', headers: { apikey: PUBLIC_KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body || {}) });
+    const text = await r.text();
+    let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) {}
+    if (r.ok) return data;
+    throw Object.assign(new Error('refused'), { status: r.status, code: (data && (data.error_code || data.code)) || '' });
+  } catch (e) { if (!e.status) e.status = 0; throw e; }
+  finally { clearTimeout(t); }
+}
+const remember = (a, x) => keep(WHO, { ...a, user: x.user.id, email: x.user.email, token: x.access_token, again: x.refresh_token, until: Date.now() + (x.expires_in || 3600) * 1000, over: false });
+// A pass lasts an hour. This trades it for a new one just before it runs out.
+async function pass(force) {
+  const a = account();
+  if (!a || a.over) throw Object.assign(new Error('signed out'), { status: 401 });
+  if (!force && a.until - Date.now() > 60000) return a.token;
+  try { const x = await call('/auth/v1/token?grant_type=refresh_token', { refresh_token: a.again }); if (!account()) throw Object.assign(new Error('signed out'), { status: 401 }); remember(a, x); return x.access_token; }
+  catch (e) { if (e.status === 400 || e.status === 401 || e.status === 403) { const b = account(); if (b) keep(WHO, { ...b, over: true }); e.status = 401; } throw e; }
+}
+async function rpc(name, body) {
+  const token = await pass();
+  try { return await call('/rest/v1/rpc/' + name, body, token); }
+  catch (e) { if (e.status !== 401) throw e; return call('/rest/v1/rpc/' + name, body, await pass(true)); }
+}
+
+// ---------- Following you around ----------
+// The planner is cut into small things (a line, a dinner, a fader), each saved by itself, so two devices can change different things at once.
+// If both change the same thing, the newest change wins.
+const LISTS = [['ch', 'chs'], ['sec', 'secs'], ['conn', 'conns'], ['line', 'entries'], ['soon', 'soon']], DAYS = [['dinner', 'dinners'], ['pages', 'pages'], ['mute', 'mute'], ['solo', 'solo']], ORDER = ['chs', 'secs', 'conns'];
+function cut(d) {
+  const f = {};
+  for (const [k, list] of LISTS) d[list].forEach((x) => { if (x && x.id) f[k + '/' + x.id] = sameShape(k + '/', x); });
+  for (const [k, map] of DAYS) for (const i in d[map]) f[k + '/' + i] = d[map][i];
+  d.dishes.forEach((x) => { f['dish/' + String(x).toLowerCase().slice(0, 100)] = x; });
+  for (const list of ORDER) f['order/' + list] = d[list].map((x) => x.id);
+  for (const k in f) f[k] = JSON.stringify(f[k]);
+  return f;
+}
+// Puts the pieces back into a copy of the planner. What was already here keeps its place; new things go at the end, or where the order says.
+function join(d, f) {
+  const x = JSON.parse(JSON.stringify(d)), val = (k) => JSON.parse(f[k]), under = (k) => Object.keys(f).filter((n) => n.startsWith(k + '/'));
+  const spot = (was, now) => { const at = new Map(was.map((id, i) => [id, i])); return now.sort((a, b) => (at.has(a.id) ? at.get(a.id) : 1e6) - (at.has(b.id) ? at.get(b.id) : 1e6) || (a.id < b.id ? -1 : 1)); };
+  for (const [k, list] of LISTS) x[list] = spot(ORDER.includes(list) && f['order/' + list] ? val('order/' + list) : x[list].map((q) => q.id), under(k).map(val));
+  for (const [k, map] of DAYS) { x[map] = {}; under(k).forEach((n) => { x[map][n.slice(k.length + 1)] = val(n); }); }
+  const had = x.dishes.map((q) => q.toLowerCase()), dish = under('dish').map(val);
+  x.dishes = dish.sort((a, b) => ((had.indexOf(a.toLowerCase()) + 1) || 1e6) - ((had.indexOf(b.toLowerCase()) + 1) || 1e6) || (a < b ? -1 : 1));
+  return tidy(x);
+}
+// base is what this device and the account last agreed on. todo is what has changed here since, and when.
+const blank = () => ({ dev: newId(), rev: 0, last: 0, base: {}, todo: {}, devices: [] });
+let S = blank(), sKept = null;
+function readSync() { let raw = null; try { raw = localStorage.getItem(SYNC); } catch (e) {} if (raw === sKept) return; sKept = raw; try { S = { ...blank(), ...JSON.parse(raw || '{}') }; } catch (e) { S = blank(); } }
+function writeSync() { const raw = JSON.stringify(S); try { localStorage.setItem(SYNC, raw); sKept = raw; return true; } catch (e) { return false; } }
+function note() {
+  readSync();
+  if (!S.on) return;
+  const now = cut(D), todo = {}, old = S.todo;
+  for (const k of new Set([...Object.keys(now), ...Object.keys(S.base)])) {
+    const v = k in now ? now[k] : null, was = k in S.base ? S.base[k] : null;
+    if (v === was) continue;
+    if (old[k] && old[k].v === v) todo[k] = old[k];
+    else { S.last = Math.max(Date.now(), S.last + 1); todo[k] = { v, at: S.last }; }
+  }
+  S.todo = todo;
+  if (!writeSync()) trouble = 'This device is out of room, so it can’t keep up with your others. It’s still saved here.';
+}
+const waiting = () => Object.keys(S.todo).filter((k) => !k.startsWith('order/')).length;
+function take(back, sent) {
+  readStore(); note();
+  const mine = cut(D);
+  let moved = false;
+  for (const { k, v, at } of back.items) {
+    const said = v === null ? null : JSON.stringify(sameShape(k, v)), t = S.todo[k];
+    S.last = Math.max(S.last, at);
+    if (said === null) delete S.base[k]; else S.base[k] = said;
+    if (t && t.at > at && !(sent && sent[k] === t.at)) continue;
+    if ((k in mine ? mine[k] : null) !== said) { moved = true; if (said === null) delete mine[k]; else mine[k] = said; }
+  }
+  S.rev = back.rev; S.devices = back.devices;
+  if (moved) {
+    let next; try { next = join(D, mine); } catch (e) { return; }
+    const raw = JSON.stringify(next);
+    try { localStorage.setItem(HOME, raw); } catch (e) { trouble = 'This device is out of room, so it can’t keep up with your others. It’s still saved here.'; return; }
+    D = next; kept = raw;
+  }
+  // Only once the planner itself is safely kept, so a closed tab can't lose anything.
+  writeSync(); note();
+}
+// The database hands an object's parts back in its own order. Put them back in ours, so the same thing reads the same.
+const SHAPE = { ch: ['id', 'name', 'want', 'off'], sec: ['id', 'name', 'open'], soon: ['id', 'what', 'day'], line: ['id', 'day', 'at', 'text', 'ch', 'h', 'done', 'doneOn'], conn: ['id', 'sec', 'name', 'st', 'rh', 'plugged', 'talked', 'green', 'red', 'i', 'o', 'ripple', 'note'] };
+function sameShape(k, v) {
+  const order = SHAPE[k.split('/')[0]];
+  if (!order || !v || typeof v !== 'object') return v;
+  const x = {}; order.forEach((n) => { if (n in v) x[n] = v[n]; }); Object.keys(v).sort().forEach((n) => { if (!(n in x)) x[n] = v[n]; });
+  return x;
+}
+let busy = false, wants = false, later = 0, offline = false, snag = false;
+function soonSync(ms) { clearTimeout(later); later = setTimeout(sync, ms); }
+const alone = (fn) => navigator.locks ? navigator.locks.request('planner', fn) : fn();
+const push = (items, since) => rpc('planner_sync', { p_device: S.dev, p_name: HERE, p_since: since === undefined ? S.rev : since, p_items: items });
+async function sync() {
+  const a = account(); readSync();
+  if (!a || a.over || !S.on || unsaved || stuck) return;
+  if (busy) { wants = true; return; }
+  if (drag) { soonSync(800); return; }
+  busy = true; wants = false;
+  if (Object.keys(S.todo).length) render();
+  try {
+    await alone(async () => {
+      let more = true;
+      while (more) {
+        readSync(); note();
+        const keys = Object.keys(S.todo).slice(0, 500), sent = Object.fromEntries(keys.map((k) => [k, S.todo[k].at])), dev = S.dev;
+        const back = await push(keys.map((k) => ({ k, v: S.todo[k].v === null ? null : JSON.parse(S.todo[k].v), at: S.todo[k].at })));
+        while (drag) await new Promise((go) => setTimeout(go, 200));
+        readSync(); if (!account() || S.dev !== dev) return;
+        if (back.out) { wipe(); G = 'email'; gate.err = 'This ' + HERE + ' was signed out from another device.'; return; }
+        take(back, sent); offline = snag = false;
+        more = Object.keys(S.todo).length > 0 && keys.length === 500;
+      }
+    });
+  } catch (e) { offline = !e.status; snag = !!e.status && e.status !== 401; }
+  busy = false; render();
+  if (wants) soonSync(300);
+}
+// Signing out takes the planner off this device. The lamp and the sound stay how they were.
+function wipe() {
+  try { Object.keys(localStorage).filter((k) => k.startsWith('planner.') && k !== LOOK).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
+  solo = false; D = fresh(); kept = null; S = blank(); sKept = null; trouble = ''; unsaved = stuck = false;
+  U = { ...U, open: null, me: false, day: null, month: null, year: null, cue: null, set: false, last: null, typed: '', write: '', what: '', on: '', draft: null };
+}
 
 // ---------- Lights and threads ----------
 const RH = { weekly: 1, monthly: 4, quarterly: 13, yearly: 52, 'by hand': 0 }, RK = Object.keys(RH);
@@ -515,6 +679,188 @@ function fader(kind, v, max, step, label, says, set, style) {
     }
   }, h('b', { style: (up ? 'bottom' : 'left') + ':calc(' + v / max + ' * (100% - ' + thumb + 'px))' }));
 }
+
+// ---------- The sign-in screens ----------
+let solo = get(ALONE) === true;   // chose this device only (kept here too, for a browser that won't save)
+let G = null;   // which one is showing: email, code, bring, done, me, out
+const gate = { mail: '', code: '', err: '', busy: false, left: null, moved: 0, note: '' };
+const things = (n) => n + (n === 1 ? ' thing' : ' things');
+const say = (m) => { gate.err = m; gate.busy = false; render(); };
+const noSignal = 'No signal, so that didn’t go through. Try again when you’re back.';
+const show = (g) => { G = g; gate.err = gate.note = ''; gate.busy = false; if (g === 'code') focusOn = 'code'; window.scrollTo(0, 0); };
+async function askCode(ev) {
+  if (ev) ev.preventDefault();
+  const email = gate.mail.trim();
+  if (gate.busy || !email) return;
+  const second = G === 'code';
+  gate.busy = true; gate.err = ''; render();
+  try { await call('/auth/v1/otp', { email, create_user: false }); }
+  catch (e) {
+    if (!e.status || e.status >= 500) return say(e.status ? 'The email couldn’t be sent just now. Try again in a minute.' : noSignal);
+    if (e.status === 429) return say('That’s a lot of codes. Wait a while, then ask for another.');
+    if (e.code === 'validation_failed' || e.code === 'email_address_invalid') return say('That doesn’t look like an email address.');
+    // Anything else is an email that isn't set up. Don't say so: it's nobody else's business.
+  }
+  show('code'); gate.code = '';
+  if (second) gate.err = 'A new code is on its way. The old one won’t work.';
+  render();
+}
+async function tryCode() {
+  if (gate.busy) return;
+  gate.busy = true; gate.err = ''; render();
+  let x;
+  try { x = await call('/auth/v1/verify', { type: 'email', email: gate.mail.trim(), token: gate.code }); if (!x || !x.access_token) throw Object.assign(new Error('no pass'), { status: 500 }); }
+  catch (e) { gate.code = ''; focusOn = 'code'; return say(!e.status ? noSignal : e.status === 429 ? 'Too many tries. Wait a while, then ask for another code.' : e.status >= 500 ? 'Something went wrong on the other end. Try again in a minute.' : 'That code didn’t work. Check it, or send another.'); }
+  gate.code = '';
+  const was = account(), before = was && was.over && was.user === x.user.id && S.on;
+  if (!remember({}, x)) return say('This browser won’t let the planner stay signed in. Private windows can do that.');
+  solo = false; keep(ALONE, null);
+  if (before) { show(null); render(); sync(); return; }   // The same person coming back: carry on where it stopped.
+  S = blank(); writeSync();
+  welcome();
+}
+// What's here that the account doesn't have. A brand-new planner's own channels and sections don't count.
+function extras(mine, theirs) {
+  const plain = cut(fresh()), none = !Object.keys(theirs).length;
+  return Object.keys(mine).filter((k) => !(k in theirs) && mine[k] !== plain[k] && (none || !/^(order|mute|solo)\//.test(k)));
+}
+// Set on both, but not the same. The account's stays, and the screen says so.
+function clashes(mine, theirs) { const plain = cut(fresh()); return Object.keys(mine).filter((k) => k in theirs && mine[k] !== theirs[k] && mine[k] !== plain[k] && !/^(order|mute|solo)\//.test(k)); }
+const real = (l) => l.filter((k) => !/^(order|mute|solo)\//.test(k));
+async function welcome() {
+  gate.busy = true; gate.err = ''; render();
+  try {
+    const back = await push([], 0);
+    readStore();
+    const theirs = {}; back.items.forEach(({ k, v }) => { if (v !== null) theirs[k] = JSON.stringify(sameShape(k, v)); });
+    gate.back = back; gate.theirs = theirs; gate.left = extras(cut(D), theirs); gate.clash = clashes(cut(D), theirs).length;
+    if (stuck || unsaved) return say(trouble);
+    if (real(gate.left).length || gate.clash) { show('bring'); render(); return; }
+    settle(false);
+    show(null); render(); sync();
+  } catch (e) { show('bring'); gate.left = null; say(e.status ? 'Your account couldn’t be reached. Try again in a minute.' : noSignal); }
+}
+// Starts following along: the account's planner, plus this device's own things if they're coming too.
+function settle(bring) {
+  const mine = cut(D), base = gate.theirs, next = { ...base };
+  if (!Object.keys(base).length) Object.assign(next, bring ? mine : cut(fresh()));
+  else if (bring) gate.left.forEach((k) => { next[k] = mine[k]; });
+  const from = bring ? D : fresh();
+  if (bring && Object.keys(base).length) for (const list of ORDER) {   // New channels and sections go in after the account's.
+    const k = { chs: 'ch', secs: 'sec', conns: 'conn' }[list], order = JSON.parse(base['order/' + list] || '[]');
+    const extra = D[list].map((x) => x.id).filter((id) => !order.includes(id) && k + '/' + id in next);
+    next['order/' + list] = JSON.stringify(list === 'chs' ? [...order.filter((id) => id !== 'me'), ...extra, 'me'] : [...order, ...extra]);
+  }
+  D = join(from, next); D.gone = D.unplugged = null;
+  S = { ...S, on: true, base, rev: gate.back.rev, devices: gate.back.devices, last: Math.max(0, ...gate.back.items.map((i) => i.at)), todo: {} };
+  writeSync(); save();
+}
+async function bringAll() {
+  if (gate.busy) return;
+  if (!gate.left) return welcome();
+  const had = real(gate.left), want = cut(D);
+  gate.busy = true; gate.err = ''; render();
+  const safe = JSON.stringify(D);
+  if (!keep(ASIDE, D)) return say('This device is out of room, so nothing was moved. It’s all still here.');
+  settle(true); await sync();
+  // Read it all back and compare before saying it's saved.
+  try {
+    const all = await push([], 0), got = {}; all.items.forEach(({ k, v }) => { if (v !== null) got[k] = JSON.stringify(sameShape(k, v)); });
+    if (had.some((k) => got[k] !== want[k]) || waiting()) throw new Error('not all there');
+    if (localStorage.getItem(ASIDE) === safe) keep(ASIDE, null);
+    gate.moved = had.length; show('done'); render();
+  } catch (e) { show(null); render(); }   // Still on this device, and still waiting to go. The line at the bottom says so.
+}
+function leaveHere() { if (!keep(ASIDE, D)) { gate.err = 'This device is out of room to set them aside, so nothing was changed.'; return; } settle(false); show(null); sync(); }
+function leaveOver() { settle(false); show(null); sync(); }
+function asideLeft() { const x = get(ASIDE); if (!x || !S.on) return []; try { return real(extras(cut(tidy(x)), cut(D))); } catch (e) { return []; } }
+function bringLate() {
+  noise('ding');
+  const x = get(ASIDE), left = asideLeft(); if (!x) return;
+  const old = cut(tidy(x));
+  change(() => { const next = cut(D); left.forEach((k) => { next[k] = old[k]; }); for (const list of ORDER) delete next['order/' + list]; const { gone, unplugged } = D; D = { ...join(D, next), gone, unplugged }; });
+  if (!unsaved) keep(ASIDE, null);
+  show(null); render(); sync();
+}
+async function signOut() {
+  if (gate.busy) return;
+  gate.busy = true; render();
+  const dev = S.dev, a = account();
+  wipe(); show('email'); gate.mail = a ? a.email : ''; render();
+  if (a && !a.over) { try { await call('/rest/v1/rpc/planner_device', { p_device: dev, p_forget: true }, a.token); } catch (e) {} try { await call('/auth/v1/logout?scope=local', {}, a.token); } catch (e) {} }
+}
+async function askOut() { noise('key'); show('out'); render(); if (waiting()) { await sync(); if (G === 'out') render(); } }
+async function kick(d) {
+  noise('key');
+  try { await rpc('planner_device', { p_device: d.id, p_forget: false }); readSync(); S.devices = S.devices.filter((x) => x.id !== d.id); writeSync(); gate.note = 'The ' + d.name + ' is signed out. It clears itself the next time it’s opened with a signal.'; }
+  catch (e) { gate.note = e.status ? 'That didn’t go through. Try again in a minute.' : noSignal; }
+  render();
+}
+function saveCopy() {
+  noise('key');
+  const name = 'planner ' + today() + '.json', file = new File([JSON.stringify({ saved: new Date().toISOString(), planner: D }, null, 1)], name, { type: 'application/json' });
+  if (HERE !== 'laptop' && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  gate.note = 'Saved in your downloads as ' + name + '.'; render();
+}
+// The line at the bottom of the keys.
+function standing() {
+  const a = account();
+  if (!a) return ['#F5C93B', 'Saved on this ' + HERE + ' only', 'Sign in'];
+  if (a.over) return ['#F5C93B', waiting() ? things(waiting()) + ' not saved to your account' : 'Signed out. Saved here only', 'Sign in'];
+  const n = waiting(), left = asideLeft().length;
+  if (busy && n) return ['#F5C93B', 'Saving…', 'Account'];
+  if (offline || !navigator.onLine) return ['#F5C93B', n ? 'No signal. ' + things(n) + ' waiting on this ' + HERE : 'No signal. Keep going, it’ll catch up', 'Account'];
+  if (snag) return ['#F5C93B', 'Can’t reach your account. Saved on this ' + HERE, 'Account'];
+  if (n) return ['#F5C93B', 'Saving…', 'Account'];
+  if (left) return ['#F5C93B', things(left) + ' only on this ' + HERE, 'Account'];
+  return ['#3FBF7A', 'Saved everywhere', 'Account'];
+}
+const gk = (cls, text, fn, more) => h('button.k', { type: 'button', class: cls, disabled: gate.busy, onclick: fn, ...more }, text);
+const oops = () => gate.err && h('p.err', { key: 'err', role: 'alert' }, gate.err);
+const GATES = {
+  email: () => [h('h1', null, 'Stillwater'),
+    h('form.slip', { onsubmit: (e) => { noise('ding'); askCode(e); } }, h('p', null, 'Sign in, and your planner follows you to every device.'),
+      h('label', null, 'Your email', h('input', { type: 'email', 'data-id': 'mail', value: gate.mail, autocomplete: 'email', autocapitalize: 'off', required: true, placeholder: 'you@example.com', oninput: (e) => { gate.mail = e.target.value; } })), oops(),
+      h('button.k.amber', { type: 'submit', disabled: gate.busy }, gate.busy ? 'Sending…' : 'Send me a code')),
+    h('p', null, 'There’s no password. You stay signed in on this ' + HERE + ' until you sign out.'),
+    h('button.link', { type: 'button', onclick: press('key', () => { if (!account()) { solo = true; keep(ALONE, true); } show(null); }) }, 'Keep using it on this ' + HERE + ' only')],
+  code: () => [h('h1', null, 'Check your email'),
+    h('form.slip', { onsubmit: (e) => e.preventDefault() }, h('p', null, 'If ' + gate.mail.trim() + ' is your sign-in email, a code is on its way.'),
+      h('div.code', null, [0, 1, 2, 3, 4, 5].map((i) => h('i', { key: i, class: gate.code[i] ? 'on' : i === gate.code.length ? 'next' : '', 'aria-hidden': 'true' }, gate.code[i] || '')),
+        h('input', { 'data-id': 'code', 'aria-label': 'Six-digit code', inputmode: 'numeric', autocomplete: 'one-time-code', value: gate.code, readonly: gate.busy, oninput: (e) => { gate.code = e.target.value.replace(/\D/g, '').slice(0, 6); e.target.value = gate.code; noise('key'); if (gate.code.length === 6) tryCode(); else { gate.err = ''; render(); } } })),
+      gate.busy && h('p', { role: 'status' }, 'One second…'), oops()),
+    h('div.two', null, gk('cream', 'Send another', () => { noise('key'); askCode(); }), gk('cream', 'Different email', press('key', () => { show('email'); focusOn = 'mail'; })))],
+  bring: () => {
+    if (!gate.left) return [h('h1', null, 'You’re in'), h('div.slip', null, h('p', null, gate.err || 'Getting your planner…')), gk('amber', 'Try again', welcome)];
+    const l = real(gate.left), n = (re) => l.filter((k) => re.test(k)).length, lines = n(/^(line|soon|dinner|pages)\//), me = n(/^(conn|sec)\//), other = l.length - lines - me;
+    const differ = gate.clash > 0 && things(gate.clash) + (gate.clash === 1 ? ' is' : ' are') + ' set differently in your account. Your account’s version stays.';
+    if (!l.length) return [h('h1', null, 'You’re in'), h('div.slip', null, h('p', null, h('b', null, differ)), h('p', null, 'Want to keep what’s on this ' + HERE + '? Save a copy first.'), gate.note && h('p', { role: 'status' }, gate.note)), gk('amber', 'Use my account’s', press('ding', leaveOver)), gk('cream', 'Save a copy to this ' + HERE, saveCopy)];
+    return [h('h1', null, 'You’re in'),
+      h('div.slip', null, h('p', null, h('b', null, 'This ' + HERE + ' already has things saved on it.')),
+        [['Planner', lines, 'line'], ['Me board', me, 'connection'], ['Mix and dinners', other, 'thing']].filter(([, c]) => c).map(([a, c, w]) => h('div.li', { key: a }, a, h('span', null, c + ' ' + w + (c === 1 ? '' : 's')))),
+        h('p', null, Object.keys(gate.theirs).length ? 'They’ll be added to what’s in your account. Nothing gets replaced.' : 'Bring them, and they’ll be on your other devices too.'), differ && h('p', null, differ), oops()),
+      gk('amber', gate.busy ? 'Bringing them…' : 'Bring them with me', () => { noise('ding'); bringAll(); }), gk('cream', 'Leave them on this ' + HERE, press('key', leaveHere))];
+  },
+  done: () => [h('h1', null, 'All here'),
+    h('div.slip', null, h('p', null, h('b', null, things(gate.moved) + ' saved, and all of ' + (gate.moved === 1 ? 'it' : 'them') + ' checked.')), h('p', null, 'Open the planner on another device and sign in with the same email.')),
+    gk('amber', 'Open it', press('ding', () => show(null)))],
+  me: () => {
+    const a = account() || {}, left = asideLeft().length, s = standing();
+    return [h('div.top', null, h('h1', null, 'Account'), gk('cream', 'Done', press('key', () => show(null)))),
+      h('div.slip', null, h('p', null, a.email),
+        h('div.li', null, 'This ' + HERE, h('span', null, s[1].replace(' on this ' + HERE, '').replace('No signal. Keep going, it’ll catch up', 'no signal').toLowerCase())),
+        S.devices.filter((d) => d.id !== S.dev).map((d) => { const n = gap(key(new Date(d.seen)), today()); return h('div.li', { key: d.id }, h('span.w', null, 'Your ' + d.name + (n < 1 ? ', used today' : n < 2 ? ', used yesterday' : ', used ' + n + ' days ago')), h('button.link', { type: 'button', 'aria-label': 'Sign out your ' + d.name, onclick: () => kick(d) }, 'Sign it out')); })),
+      left > 0 && h('div.slip', null, h('p', null, things(left) + (left === 1 ? ' is' : ' are') + ' only on this ' + HERE + '.'), gk('', 'Bring ' + (left === 1 ? 'it' : 'them') + ' now', bringLate)),
+      gk('', 'Save a copy to this ' + HERE, saveCopy), gate.note && h('p', { role: 'status' }, gate.note), gk('cream', 'Sign out on this ' + HERE, askOut)];
+  },
+  out: () => {
+    const n = waiting(), left = asideLeft().length, stay = gk('amber', 'Stay signed in', press('key', () => show('me')));
+    if (n) return [h('h1', null, 'Hold on'), h('div.slip', null, h('p', null, h('b', null, things(n) + (n === 1 ? ' is' : ' are') + ' only on this ' + HERE + '.')), h('p', null, 'Get a signal first, and ' + (n === 1 ? 'it' : 'they') + '’ll be saved. Sign out now and ' + (n === 1 ? 'it’s' : 'they’re') + ' gone.')), stay, gk('cream', 'Sign out and lose ' + (n === 1 ? 'it' : 'them'), signOut)];
+    return [h('h1', null, 'Sign out?'), h('div.slip', null, h('p', null, 'This takes your planner off this ' + HERE + '. Everything stays in your account.'), left > 0 && h('p.err', null, things(left) + ' you left here ' + (left === 1 ? 'isn’t' : 'aren’t') + ' in your account, and will be gone.')), stay, gk('cream', 'Sign out', signOut)];
+  }
+};
+function whichGate() { if (!G && !account() && !solo && !(unsaved && kept === null)) G = 'email'; if (G && ['me', 'out', 'bring', 'done'].includes(G) && !account()) G = 'email'; return G; }
 
 // ---------- The screen ----------
 // What's open and where you are. None of this is saved: the planner always opens on today.
@@ -798,6 +1144,7 @@ function render() {
     ['writing', 'Writing', write ? (write.day === today() && write.at) || shortDay(write.day) : 'not set'], ['soon', 'Soon', soon ? (gap(today(), soon.day) ? gap(today(), soon.day) + (gap(today(), soon.day) === 1 ? ' day' : ' days') : 'today') : 'not set'], ['apps', 'Apps', APPS.length + ' keys'], ['ding', 'Ding', 'press me']].filter(Boolean);
   const filed = U.last && D.entries.find((e) => e.id === U.last.id && chan(e.ch).id), nx = dayEvents(today()).filter((e) => ahead(e) && !chan(e.ch).off)[0], hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const stand = standing();
   const deck = deckOn && h('div.deck', { key: 'deck' },
     h('div.head', null, h('h1', null, 'Stillwater'), h('div', null,
       h('button.f', { type: 'button', class: look.lamp ? 'on' : '', 'aria-pressed': String(look.lamp), onclick: press('key', () => { look.lamp = !look.lamp; saveLook(); }) }, 'Lamp'),
@@ -809,7 +1156,7 @@ function render() {
     h('nav.keys', { 'aria-label': 'Planner keys' }, KEYS.map(([id, label, cap]) => h('div.key', { key: id, class: id === 'ding' ? 'ding' : ['today', 'week', 'month', 'year'].includes(id) ? '' : 'cream' },
       h('button', { type: 'button', 'data-key': id, 'aria-pressed': String(U.open.includes(id)), onclick: () => pressKey(id) }, label), h('span', null, cap)))),
     h('button.k.cream.clear', { type: 'button', onclick: press('ding', () => { U = { ...U, open: [], me: false, day: null, month: null, year: null, cue: null, set: false }; }) }, 'Clear the desk'),
-    h('p.only', null, 'Saved on this device only, until sign-in comes.'));
+    h('button.only', { type: 'button', onclick: press('key', () => { const a = account(); gate.mail = a ? a.email : gate.mail; show(a && !a.over ? 'me' : 'email'); }) }, h('i', { 'aria-hidden': 'true', style: 'background:' + stand[0] }), h('span', { role: 'status' }, stand[1]), h('u', null, stand[2])));
 
   const mo = monthOn();
   const titles = { mix: me ? 'Me, and what I am connected to' : phone ? 'The mix' : thisWeek ? 'The mix this week' : 'The mix, ' + weekSays(days[0]), today: dow(k) + ', ' + shortDate(k), week: weekSays(days[0]), month: MON[mo.m] + ' ' + mo.y, year: String(yearOn()), todo: 'To do', dinner: thisWeek ? 'Dinner this week' : 'Dinner, ' + weekSays(days[0]), writing: 'Writing', soon: 'Coming up', apps: 'Apps', ding: 'Ding' };
@@ -835,7 +1182,7 @@ function render() {
   document.querySelector('meta[name=theme-color]').content = look.lamp ? '#A6DCC9' : '#2C5A4E';
   draw(document.getElementById('app'), [
     trouble && h('div.msg', { key: 'msg', role: 'alert' }, h('span', null, trouble), h('button.f', { type: 'button', onclick: () => { if (unsaved) save(); else if (!stuck) trouble = ''; render(); } }, unsaved ? 'Try again' : 'OK')),
-    h('div.app', { key: 'app' }, deck, (!phone || U.open.length > 0) && h('main.desk', { key: 'desk' }, panels, !phone && list.length === 1 && !me && h('p.none', { key: 'none', style: 'flex:1 1 100%;text-align:center;padding:30px 0' }, 'The desk is clear. Press a key to open something.')))]);
+    whichGate() ? h('main.gate', { key: 'gate' }, h('div', { key: G }, GATES[G]())) : h('div.app', { key: 'app' }, deck, (!phone || U.open.length > 0) && h('main.desk', { key: 'desk' }, panels, !phone && list.length === 1 && !me && h('p.none', { key: 'none', style: 'flex:1 1 100%;text-align:center;padding:30px 0' }, 'The desk is clear. Press a key to open something.')))]);
   drawing = false;
   if (again) { again = false; render(); return; }
   if (focusOn) { const el = document.querySelector('[data-id="' + focusOn + '"]'); focusOn = null; if (el) { el.focus(); el.select(); } }
@@ -849,13 +1196,19 @@ function render() {
 // ---------- Start ----------
 try { look = { ...look, ...JSON.parse(localStorage.getItem(LOOK) || '{}') }; } catch (e) {}
 readStore();
+readSync();
+if (account() && !S.on) G = 'bring';   // Closed halfway through signing in: pick it up again.
 render();
-const refresh = () => { if (drag) return; if (!unsaved) readStore(); render(); };
+if (G === 'bring') welcome(); else sync();
+const refresh = () => { if (drag) return; if (!unsaved) readStore(); readSync(); render(); };
 let minute = Math.floor(Date.now() / 6e4);
 setInterval(() => { const m = Math.floor(Date.now() / 6e4); if (m !== minute) { minute = m; refresh(); } }, 5000);
-addEventListener('storage', (e) => { if (e.key === null || e.key === HOME) refresh(); });
+addEventListener('storage', (e) => { if (e.key === null || [HOME, WHO, SYNC].includes(e.key)) refresh(); });
+setInterval(() => { if (!document.hidden) sync(); }, 15000);
+addEventListener('online', () => { offline = false; sync(); });
+addEventListener('offline', () => render());
 addEventListener('pageshow', refresh);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); sync(); } else if (Object.keys(S.todo).length) sync(); });
 addEventListener('resize', () => { if (!drag) render(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => render());
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Village</title>
+<meta name="claude:search" content="A storybook village you can walk through in 3D: a castle on a hill, timbered houses, a canal with covered bridges, market, harbor and woods. Walk with a VR headset, keyboard and mouse, or touch. Also known as: virtual walk, WebXR world, Tiny Glade style village.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#b9d3e2;color:#40302e;font:500 20px/1.35 Grenze,Georgia,serif;-webkit-user-select:none;user-select:none}
+#view canvas{display:block;position:fixed;inset:0;outline:0}
+button,summary{font:600 20px/1 Grenze,Georgia,serif;color:#40302e;cursor:pointer;border:0;min-height:48px;padding:0 20px;border-radius:6px;background:#f7e8c8}
+button:hover,summary:hover{background:#fff6e0}
+button:focus-visible,summary:focus-visible{outline:3px solid #2d4a73;outline-offset:2px}
+.sign{position:fixed;left:0;bottom:0;width:min(520px,100%);padding:26px 30px 28px;background:#d9743f;color:#fff8e8;transition:transform .35s;max-height:100%;overflow:auto}
+.sign h1{margin:0 0 6px;font:600 48px/1 Grenze,Georgia,serif}
+.sign p{margin:0 0 16px;text-wrap:pretty}
+.go{display:none;flex-wrap:wrap;gap:10px}.ready .go{display:flex}
+#vr{background:#2d4a73;color:#fff8e8}#vr:hover{background:#3b5d8d}
+.track{height:10px;border-radius:5px;background:#b45a2c;overflow:hidden}.track i{display:block;height:100%;width:2%;background:#f7e8c8;transition:width .2s}.ready .track{display:none}
+#status{margin:8px 0 0}#status:empty{display:none}
+.in .sign{transform:translateY(115%);visibility:hidden;transition:transform .35s,visibility 0s .35s}
+#menu{position:fixed;top:14px;right:14px;display:none}.in #menu{display:block}
+#menu summary{display:flex;align-items:center;list-style:none;margin-left:auto;width:max-content}#menu summary::-webkit-details-marker{display:none}
+#places{display:grid;gap:4px;margin-top:6px;max-height:calc(100vh - 90px);overflow:auto;border-radius:6px}#places button{text-align:left;border-radius:4px}
+#thumb{position:fixed;left:-52px;top:-52px;width:104px;height:104px;border-radius:50%;border:3px solid #fff6e0aa;pointer-events:none}#thumb b{position:absolute;inset:26px;border-radius:50%;background:#fff6e0cc}
+@media(max-width:560px){.sign{left:12px;right:12px;bottom:12px;width:auto;border-radius:10px;padding:20px 18px 22px}.sign h1{font-size:40px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="thumb" hidden><b></b></div>
+<details id="menu"><summary>Places</summary><div id="places"></div></details>
+<section class="sign">
+  <h1>The Village</h1>
+  <p id="how">Walk with W A S D or the arrow keys, and drag to look around.</p>
+  <div class="track"><i id="bar"></i></div>
+  <div class="go"><button id="vr" hidden>Enter VR</button><button id="walk">Start walking</button></div>
+  <p id="novr" hidden style="margin:14px 0 0">To stand inside it, open this page in your headset's browser.</p>
+  <p id="status" role="status">Getting the paint out</p>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

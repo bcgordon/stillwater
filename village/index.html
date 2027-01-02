@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>The Village</title>
+<script>
+// It lives at lifeinthemeadow.com/village now, where it shares your friends with the other places. That page shows this one (village/index.html in bcgordon.github.io), so this is still where it is changed.
+if (location.hostname === "stillwater.place") { const to = "https://lifeinthemeadow.com/village/"; fetch(to, { cache: "no-store" }).then(r => { if (r.ok) location.replace(to + location.hash); }).catch(() => {}); }
+</script>
 <meta name="claude:search" content="A storybook village you can walk through in 3D: a castle on a hill, timbered houses, a canal with covered bridges, market, harbor and woods. Walk with a VR headset, keyboard and mouse, or touch. Also known as: virtual walk, WebXR world, Tiny Glade style village.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
@@ -31,11 +35,44 @@ button:focus-visible,summary:focus-visible{outline:3px solid #2d4a73;outline-off
 #thumb{position:fixed;left:-52px;top:-52px;width:104px;height:104px;border-radius:50%;border:3px solid #fff6e0aa;pointer-events:none}#thumb b{position:absolute;inset:26px;border-radius:50%;background:#fff6e0cc}
 @media(max-width:560px){.sign{left:12px;right:12px;bottom:12px;width:auto;border-radius:10px;padding:20px 18px 22px}.sign h1{font-size:40px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}
+#meetup{position:fixed;top:14px;left:14px;z-index:2}.main{background:#2d4a73;color:#fff8e8}.main:hover{background:#3b5d8d}
+#crew{position:fixed;top:72px;left:14px;z-index:2;width:min(400px,calc(100vw - 28px));max-height:calc(100dvh - 90px);overflow:auto;padding:20px 22px;border-radius:10px;background:#fff6e0;-webkit-user-select:auto;user-select:auto}
+#crew h2{margin:0 0 6px;font:600 30px/1.1 Grenze,Georgia,serif}#crew p{margin:0 0 14px}#crew label{display:block;margin:12px 0 4px;font-weight:600}
+#crew input{display:block;width:100%;height:48px;padding:0 14px;border:2px solid #b9a68c;border-radius:6px;background:#fff;color:#40302e;font:500 20px Grenze,Georgia,serif}#crew input:focus-visible{outline:3px solid #2d4a73;outline-offset:1px}#with{letter-spacing:.08em;text-transform:uppercase}#crew input::placeholder{color:#7d6b5f;opacity:1}
+#crew button{background:#f0dcb4}#crew button:hover{background:#e6cd9b}#crew .main{background:#2d4a73;color:#fff8e8}#crew .main:hover{background:#3b5d8d}#joinit,#copy{width:100%;margin-top:14px}#crew button:disabled{opacity:.6}
+.you{display:flex;gap:14px;align-items:flex-end}.you>div{flex:1}#face{width:104px;height:104px;border-radius:10px;background:#b9d3e2}#mylook{margin-top:8px;width:100%}
+#who{list-style:none;margin:0 0 6px;padding:0}#who li{display:flex;align-items:center;gap:8px;min-height:48px;margin-bottom:6px}#who span{flex:1;overflow-wrap:anywhere}#more{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+#pals p{margin:0 0 6px}#pals .fnote{font-weight:600;color:#a04a1c}#pals .flist{margin-bottom:12px}#pals .flist div{display:flex;gap:8px;margin:0 0 8px;align-items:center}#pals .name,#pals .flist .main,#pals .flist span{flex:1;overflow-wrap:anywhere}#pals:not(:has(button)):not(:has(p:not([hidden]))){display:none}
+#mnote{font-weight:600;color:#a04a1c;padding-top:12px}#mnote:empty{display:none}
 </style>
 </head>
 <body>
 <div id="view"></div>
 <div id="thumb" hidden><b></b></div>
+<button id="meetup" hidden>Friends</button>
+<section id="crew" role="dialog" aria-label="Visit together" hidden>
+<div id="pals"></div>
+<div id="before">
+<h2>Visit together</h2>
+<p>Up to five people can be in the village at once. You see each other, talk, and walk around together.</p>
+<form id="form">
+<div class="you"><canvas id="face" width="240" height="240" role="img" aria-label="What you look like"></canvas><div><label for="myname">Your name</label><input id="myname" maxlength="24" autocomplete="nickname"><button type="button" id="mylook">Change my look</button></div></div>
+<label for="with">Code, if someone gave you one</label><input id="with" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX">
+<button id="joinit" class="main">Start a visit</button>
+</form>
+</div>
+<div id="during" hidden>
+<h2>Code <span id="roomcode"></span></h2>
+<ul id="who"></ul>
+<button id="copy" class="main">Copy the invite link</button>
+<div id="more"><button id="mute">Turn mic off</button><button id="relook">Change my look</button><button id="leaveit">Leave the visit</button></div>
+<p>Only people with the code can come in, and friends you say yes to.</p>
+</div>
+<div id="looks" hidden></div>
+<p id="mnote" role="status"></p>
+<button id="shutit">Close</button>
+</section>
 <details id="menu"><summary>Places</summary><div id="places"></div></details>
 <section class="sign">
   <h1>The Village</h1>
@@ -45,6 +82,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #2d4a73;outline-off
   <p id="novr" hidden style="margin:14px 0 0">To stand inside it, open this page in your headset's browser.</p>
   <p id="status" role="status">Getting the paint out</p>
 </section>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <script type="module" src="main.js"></script>
 </body>
 </html>

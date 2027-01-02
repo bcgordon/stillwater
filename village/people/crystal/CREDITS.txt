@@ -1,0 +1,5 @@
+The crystal people come from BC's The Meadows (github.com/bcgordon/runaway-anchor-bookstore).
+Bodies and clothes are made from Microsoft's Rocketbox avatars (MIT; the notice is in person/LICENSE.txt).
+Hair and the sweater are from the MakeHuman community (makehumancommunity.org), thinned for the headset:
+  Long waves, Half back, 1940s waves, Shoulder length and the 1950s updo by Elvaerwyn, CC BY 4.0 (creativecommons.org/licenses/by/4.0/);
+  the rest, and the sweater by toigo, CC0.

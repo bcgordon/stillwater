@@ -1,10 +1,11 @@
 // Puts the village together and lets you walk around it, in a headset or on a screen.
-import * as THREE from './lib/three.module.min.js';
+import * as THREE from 'three';
 import { makeTextures, sky } from './textures.js';
 import { Kit } from './kit.js';
 import { buildVillage } from './village.js';
 import { buildGround, buildWater, buildNature, buildLanterns, buildFlags, buildSmoke, buildAnimals, time } from './nature.js';
 import { Walker } from './walk.js';
+import { together } from './together.js';
 
 const $ = id => document.getElementById(id), rest = () => new Promise(r => setTimeout(r, 0));
 const say = async (t, f) => { $('bar').style.width = f + '%'; $('status').textContent = t; await rest(); await rest(); };
@@ -76,22 +77,32 @@ build().then(world => {
   const lineG = new THREE.BufferGeometry(); lineG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(31 * 3), 3)); const arc = new THREE.Line(lineG, new THREE.LineBasicMaterial({ color: '#fff3d0' })), spot = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.36, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff3d0', side: THREE.DoubleSide })); arc.frustumCulled = spot.frustumCulled = false; arc.visible = spot.visible = false; scene.add(arc, spot);
   const hands = [0, 1].map(i => { const c = renderer.xr.getController(i), m = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.09, 4, 10).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#c98f5a' })); c.add(m); c.addEventListener('connected', e => c.userData.src = e.data); c.addEventListener('disconnected', () => c.userData.src = null); rig.add(c); return c; });
   const shade = new THREE.Mesh(new THREE.RingGeometry(0.34, 1.6, 40, 1), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { a: { value: 0 } }, vertexShader: 'varying float r; void main(){ r = length(position.xy); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float a; varying float r; void main(){ gl_FragColor = vec4(.10, .09, .12, a * smoothstep(.34, .62, r)); }' })); shade.position.z = -0.5; shade.renderOrder = 10; shade.visible = false; camera.add(shade);
-  let target = null, aiming = null; const o = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Quaternion();
+  let target = null, aiming = null, smoothY = me.y; const o = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Quaternion();
   function aim(c) { // a tossed arc; lands on any walkable floor in reach
     c.getWorldPosition(o); d.set(0, 0, -1).applyQuaternion(c.getWorldQuaternion(q)); const v = 9, a = lineG.attributes.position.array; target = null; let x = o.x, y = o.y, z = o.z, n = 0, vy = d.y * v + 1.4;
     for (; n < 31; n++) { a.set([x, y, z], n * 3); const f = walker.floorAt(x, z, y - 0.5); if (y <= f.y + 0.1) { if (f.g < -0.62 && !f.real) break; if (!walker.blocked(x, z, f.y) && Math.abs(f.y - me.y) < 4.5) target = { x, y: f.y, z }; break; } x += d.x * v * 0.05; z += d.z * v * 0.05; y += vy * 0.05; vy -= 9.8 * 0.05; }
     lineG.setDrawRange(0, Math.min(31, n + 1)); lineG.attributes.position.needsUpdate = true; arc.visible = true; spot.visible = !!target; if (target) spot.position.set(target.x, target.y + 0.06, target.z);
   }
+  // ---- the others (together.js)
+  const eyes = new THREE.Vector3(), arrived = { x: PLACES[0][1], z: PLACES[0][2] };
+  const crew = together({
+    scene, rig, camera, renderer, hands, canvas: cv, hide: [arc, spot, shade, ...hands], scale: S, floor: () => (renderer.xr.isPresenting ? me.y : smoothY), enter: begin, free: () => !giant && !fly && Math.hypot(me.x - arrived.x, me.z - arrived.z) < 4,
+    beside(x, y, z) { // the nearest open ground around them, and you look at them
+      start(); let best = null; for (let r = 1.3; r < 9 && !best; r += 0.6) for (let i = 0; i < 12; i++) { const X = x + Math.sin(i / 12 * 6.283) * r, Z = z + Math.cos(i / 12 * 6.283) * r, f = walker.floorAt(X, Z, y + 0.3); if ((f.y < -0.6 && !f.real) || walker.blocked(X, Z, f.y) || (Math.abs(f.y - y) > 1.4 && y < 14)) continue; const d = Math.hypot(X - me.x, Z - me.z); if (!best || d < best.d) best = { x: X, y: f.y, z: Z, d }; }
+      const to = best || landing(x, z); fly = giant = false; Object.assign(me, { x: to.x, y: to.y, z: to.z }); smoothY = me.y; look.yaw = Math.atan2(me.x - x, me.z - z); look.pitch = 0; if (renderer.xr.isPresenting) faceTo(look.yaw);
+    },
+  });
   const press = (k, now) => { const was = held[k]; held[k] = now; return now && !was; };
   function xrMove(dt) {
     // real steps move you too
     headLocal(); const wx = rig.position.x + head.x - me.x, wz = rig.position.z + head.z - me.z; if (giant) { me.x += wx; me.z += wz; } else walker.step(me, wx, wz);
-    let mx = 0, mz = 0, aimed = null;
+    let mx = 0, mz = 0, aimed = null; crew.beam.visible = false;
     for (const c of hands) { const s = c.userData.src, g = s?.gamepad; if (!g) continue; const ax = g.axes[2] ?? g.axes[0] ?? 0, ay = g.axes[3] ?? g.axes[1] ?? 0, L = s.handedness === 'left';
       if (L) { mx = Math.abs(ax) > 0.15 ? ax : 0; mz = Math.abs(ay) > 0.15 ? ay : 0; }
       else { const i = 1; if (Math.abs(ax) > 0.65 && !turned[i]) { turned[i] = true; rig.rotation.y -= Math.sign(ax) * Math.PI / 6; } else if (Math.abs(ax) < 0.3) turned[i] = false; if (ay < -0.6 && Math.abs(ax) < 0.6 && !giant) aimed = c; }
-      if (g.buttons[0]?.pressed && !giant) aimed = c;
-      if (press(s.handedness + 'a', !!(g.buttons[4]?.pressed || g.buttons[5]?.pressed))) { if (L) { place = (place + 1) % PLACES.length; go(place); } else { giant = !giant; if (!giant) { const f = landing(me.x, me.z); Object.assign(me, f); } } }
+      if (crew.point(c, !!g.buttons[0]?.pressed)) { if (aimed === c) aimed = null; } else if (g.buttons[0]?.pressed && !giant) aimed = c;
+      if (L && press('y', !!g.buttons[5]?.pressed)) crew.show(!crew.up);
+      if (press(s.handedness + 'a', !!(g.buttons[4]?.pressed || (!L && g.buttons[5]?.pressed)))) { if (L) { place = (place + 1) % PLACES.length; go(place); } else { giant = !giant; if (!giant) { const f = landing(me.x, me.z); Object.assign(me, f); } } }
     }
     if (aimed) { aiming = aimed; aim(aimed); } else { if (aiming && target) Object.assign(me, target); aiming = target = null; arc.visible = spot.visible = false; }
     const sp = giant ? 11 : 2.3, yaw = headYaw(), c = Math.cos(yaw), s = Math.sin(yaw), dx = (mx * c + mz * s) * sp * dt, dz = (-mx * s + mz * c) * sp * dt; if (giant) { me.x += dx; me.z += dz; me.y = 0; } else if (dx || dz) walker.step(me, dx, dz); else me.y = walker.floorAt(me.x, me.z, me.y).y;
@@ -100,11 +111,11 @@ build().then(world => {
   // back to walking size on the nearest open ground
   function landing(x, z) { for (let r = 0; r < 14; r += 0.5) for (let i = 0; i < 12; i++) { const X = x + Math.sin(i / 12 * 6.283) * r, Z = z + Math.cos(i / 12 * 6.283) * r, f = walker.floorAt(X, Z, 13); if (f.y > -0.6 && !walker.blocked(X, Z, f.y)) return { x: X, z: Z, y: f.y }; } return { x: 17.5, y: 0, z: -5 }; }
   let place = 0; const vr = $('vr');
-  const offer = ok => { vr.hidden = !ok; $('novr').hidden = ok || touch || self !== top; if (ok) $('how').textContent = 'Left stick walks, right stick turns. Push the right stick forward and let go to hop ahead. A makes you a giant, and X takes you to the next place.'; };
+  const offer = ok => { vr.hidden = !ok; $('novr').hidden = ok || touch || self !== top; if (ok) $('how').textContent = 'Left stick walks, right stick turns. Push the right stick forward and let go to hop ahead. A makes you a giant, X takes you to the next place, and Y opens your friends.'; };
   if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(offer, () => offer(false)); else offer(false);
   vr.onclick = async () => { try { if (!started || fly) go(0); const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); await renderer.xr.setSession(s); start(); fly = false; let n = 0; s.addEventListener('end', () => { giant = false; rig.scale.setScalar(1); rig.rotation.y = 0; shade.visible = arc.visible = spot.visible = false; size(); }); world.enter = () => { if (++n === 4) faceTo(look.yaw); }; } catch (e) { $('status').textContent = 'The headset did not start: ' + e.message; } };
 
-  const clock = new THREE.Clock(); let bob = 0, smoothY = me.y;
+  const clock = new THREE.Clock();
   function frame() {
     const dt = Math.min(0.05, clock.getDelta()); time.value += calm ? 0 : dt; animals.tick(time.value);
     if (renderer.xr.isPresenting) { world.enter?.(); xrMove(dt); }
@@ -116,9 +127,9 @@ build().then(world => {
     }
     const vy = headYaw(), all = fly || giant || Math.abs(fwd.y) > 0.7; // only dress what you can see
     if (Math.hypot(me.x - last.x, me.z - last.z) > 2 || Math.abs(Math.atan2(Math.sin(vy - last.yaw), Math.cos(vy - last.yaw))) > 0.16 || all !== last.all) { last = { x: me.x, z: me.z, yaw: vy, all }; plants(vy, all); }
-    scene.userData.dome.position.set(me.x, 0, me.z); renderer.render(scene, camera);
+    crew.tick(dt, performance.now()); scene.userData.dome.position.set(me.x, 0, me.z); renderer.render(scene, camera);
   }
   above(); last = { x: 1e3, z: 0 }; renderer.setAnimationLoop(frame); document.body.classList.add('ready'); $('status').textContent = '';
   const h = location.hash.slice(1).toLowerCase(), i = PLACES.findIndex(p => p[0].toLowerCase().replace(/ /g, '-') === h); if (i >= 0) { go(i); start(); } else if (h === 'above') { above(); start(); }
-  window.village = { me, look, walker, renderer, scene, camera, rig, world, go, above, start, PLACES, set(x, y, z, yaw, pitch, f = true) { fly = f; Object.assign(me, { x, y, z }); smoothY = y; look.yaw = -yaw * Math.PI / 180; look.pitch = pitch * Math.PI / 180; plants(look.yaw, f || Math.abs(look.pitch) > 0.8); last = { x, z, yaw: look.yaw, all: f }; }, isGiant: () => giant };
+  window.village = { crew, THREE, me, look, walker, renderer, scene, camera, rig, world, go, above, start, PLACES, set(x, y, z, yaw, pitch, f = true) { fly = f; Object.assign(me, { x, y, z }); smoothY = y; look.yaw = -yaw * Math.PI / 180; look.pitch = pitch * Math.PI / 180; plants(look.yaw, f || Math.abs(look.pitch) > 0.8); last = { x, z, yaw: look.yaw, all: f }; }, isGiant: () => giant };
 }).catch(e => { console.error(e); $('status').textContent = 'Something went wrong while building: ' + e.message; });
